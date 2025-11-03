@@ -1,0 +1,559 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>成語趣味挑戰賽</title>
+    <!-- 載入 Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- 載入 Inter 字型 -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;700&family=Noto+Sans+TC:wght@400;500;700&display=swap" rel="stylesheet">
+    <style>
+        /* 使用 Noto Sans TC 作為中文字型，Inter 作為英數字型 */
+        body {
+            font-family: 'Inter', 'Noto Sans TC', sans-serif;
+        }
+        /* 自訂淡入淡出效果 */
+        .fade-in {
+            animation: fadeIn 0.5s ease-out;
+        }
+        .fade-out {
+            animation: fadeOut 0.5s ease-in forwards;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        @keyframes fadeOut {
+            from { opacity: 1; transform: translateY(0); }
+            to { opacity: 0; transform: translateY(-10px); }
+        }
+        /* 按鈕點擊時的-輕微縮放效果 */
+        .btn-press {
+            transition: transform 0.1s ease;
+        }
+        .btn-press:active {
+            transform: scale(0.95);
+        }
+    </style>
+</head>
+<body class="bg-blue-50 min-h-screen flex items-center justify-center p-4">
+
+    <div id="game-container" class="w-full max-w-2xl mx-auto bg-white rounded-2xl shadow-2xl p-6 md:p-10 transition-all duration-500">
+
+        <!-- 1. 初始畫面 (遊戲設定) -->
+        <div id="setup-screen" class="fade-in">
+            <h1 class="text-3xl md:text-4xl font-bold text-center text-blue-800 mb-6">成語趣味挑戰賽</h1>
+            <p class="text-center text-gray-600 mb-8">請選擇你要挑戰的範圍和模式！</p>
+            
+            <!-- 選擇課次 -->
+            <div class="mb-6">
+                <label class="block text-lg font-semibold text-gray-700 mb-3">選擇課次 (可複選)</label>
+                <div id="lesson-selector" class="grid grid-cols-2 sm:grid-cols-3 gap-3">
+                    <!-- 課次按鈕將由 JS 動態生成 -->
+                    <button data-lesson="1" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">第一課</button>
+                    <button data-lesson="2" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">第二課</button>
+                    <button data-lesson="3" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">第三課</button>
+                    <button data-lesson="4" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">第四課</button>
+                    <button data-lesson="5" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">第五課</button>
+                    <button data-lesson="6" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">第六課</button>
+                    <button data-lesson="all" class="lesson-btn bg-gray-200 text-gray-700 font-medium py-3 px-4 rounded-lg btn-press focus:outline-none">全部課次</button>
+                </div>
+            </div>
+
+            <!-- 選擇遊戲模式 -->
+            <div class="mb-8">
+                <label class="block text-lg font-semibold text-gray-700 mb-3">選擇遊戲模式</label>
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    <button id="mode-definition" class="game-mode-btn bg-white border-2 border-gray-300 text-gray-700 py-4 px-5 rounded-lg text-left btn-press focus:outline-none">
+                        <span class="font-bold text-blue-600">看義選詞</span>
+                        <span class="block text-sm">依據成語的釋義，選出正確的成語。</span>
+                    </button>
+                    <button id="mode-sentence" class="game-mode-btn bg-white border-2 border-gray-300 text-gray-700 py-4 px-5 rounded-lg text-left btn-press focus:outline-none">
+                        <span class="font-bold text-green-600">看句選詞</span>
+                        <span class="block text-sm">依據例句的情境，選出正確的成語。</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- 開始遊戲按鈕 -->
+            <button id="start-game-btn" class="w-full bg-blue-600 text-white font-bold py-4 rounded-lg text-xl hover:bg-blue-700 transition duration-300 btn-press" disabled>
+                開始挑戰！
+            </button>
+            <p id="setup-error" class="text-red-500 text-center mt-4 h-5"></p>
+        </div>
+
+        <!-- 2. 遊戲畫面 -->
+        <div id="game-screen" class="hidden">
+            <!-- 頂部資訊 (分數、題號) -->
+            <div class="flex justify-between items-center mb-6">
+                <div class="text-lg font-semibold text-gray-700">
+                    第 <span id="question-number">1</span> / <span id="total-questions">10</span> 題
+                </div>
+                <div class="text-xl font-bold text-blue-600">
+                    分數：<span id="score">0</span>
+                </div>
+            </div>
+
+            <!-- 題目區 -->
+            <div class="bg-blue-100 border-l-4 border-blue-500 rounded-lg p-6 mb-8 min-h-[150px] flex items-center justify-center">
+                <p id="question-text" class="text-lg md:text-xl font-medium text-gray-800 text-center"></p>
+            </div>
+
+            <!-- 選項區 -->
+            <div id="options-grid" class="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <!-- 選項按鈕將由 JS 動態生成 -->
+            </div>
+
+            <!-- 回饋訊息 -->
+            <div id="feedback-message" class="mt-6 text-center text-2xl font-bold h-8">
+                <!-- e.g., <span class="text-green-500">答對了！</span> -->
+            </div>
+
+            <!-- 下一題按鈕 -->
+            <button id="next-question-btn" class="hidden w-full bg-gray-800 text-white font-bold py-3 rounded-lg text-lg hover:bg-gray-900 transition duration-300 mt-6 btn-press">
+                下一題
+            </button>
+            <!-- 回到主選單按鈕 -->
+            <button id="back-to-menu-btn" class="hidden w-full bg-gray-200 text-gray-700 font-bold py-3 rounded-lg text-lg hover:bg-gray-300 transition duration-300 mt-2 btn-press">
+                回到主選單
+            </button>
+        </div>
+
+        <!-- 3. 遊戲結束畫面 -->
+        <div id="end-screen" class="hidden text-center fade-in">
+            <h2 class="text-3xl font-bold text-blue-800 mb-4">挑戰完成！</h2>
+            <p class="text-xl text-gray-700 mb-8">
+                你的最終得分是：
+                <span id="final-score" class="text-4xl font-bold text-yellow-500 block my-4">0</span>
+            </p>
+            <p id="final-message" class="text-lg text-gray-600 mb-10"></p>
+            <button id="restart-game-btn" class="w-full bg-blue-600 text-white font-bold py-4 rounded-lg text-xl hover:bg-blue-700 transition duration-300 mb-3 btn-press">
+                再玩一次！
+            </button>
+            <button id="main-menu-btn" class="w-full bg-gray-200 text-gray-700 font-bold py-3 rounded-lg text-lg hover:bg-gray-300 transition duration-300 btn-press">
+                回到主選單
+            </button>
+        </div>
+
+    </div>
+
+    <script>
+        // --- 1. 資料庫 ---
+        // 根據使用者提供的 .doc 檔案內容手動整理
+        const allIdioms = [
+            // 第一課
+            { lesson: 1, idiom: "屢試不爽", definition: "屢次試驗，結果都相同。", example: "奶奶教我的廚房清潔小妙招非常有效，屢試不爽。" },
+            { lesson: 1, idiom: "風塵僕僕", definition: "形容奔波忙碌，旅途勞累。", example: "春節期間，許多在外地工作的人們風塵僕僕趕回家鄉，就是要和家人團聚。" },
+            { lesson: 1, idiom: "蓬頭垢面", definition: "形容人頭髮散亂、面容骯髒的樣子。", example: "大安總是蓬頭垢面，一副非常邋遢的樣子。" },
+            { lesson: 1, idiom: "鳳毛麟角", definition: "比喻稀罕珍貴的人、物。", example: "許多傳統工藝逐漸失傳，掌握這些技藝的工匠已是鳳毛麟角，寥寥無幾。" },
+            { lesson: 1, idiom: "野人獻曝", definition: "比喻平凡人所貢獻的平凡事物。", example: "我在會議上提出的一些淺見，只是野人獻曝，請大家多多指教。" },
+            { lesson: 1, idiom: "跋山涉水", definition: "形容走長遠路途的艱苦。", example: "電視劇中的主人翁跋山涉水，歷盡千辛萬苦，終於找到傳說中的寶藏。" },
+            { lesson: 1, idiom: "月暈而風", definition: "月暈出現，則知將起風。比喻事情發生前，必有徵兆。", example: "事物發展往往月暈而風，我們應該要有先見_之明，做好萬全的準備。" },
+            { lesson: 1, idiom: "消聲匿跡", definition: "隱藏形蹤，不為別人所知。", example: "演員在宣布息影後，從此消聲匿跡，不曾出現在螢光幕前。" },
+            // 第二課
+            { lesson: 2, idiom: "韋編三絕", definition: "比喻讀書勤奮努力。", example: "魯爺爺讀書向來韋編三絕，因此能對書中義理融會貫通。" },
+            { lesson: 2, idiom: "舒筋活血", definition: "使筋肉舒適，血脈流通。", example: "這種號稱舒筋活血的藥丸，處方標示不全，不建議食用。" },
+            { lesson: 2, idiom: "聲情並茂", definition: "演唱技巧和感情表達都很卓越突出。", example: "那名歌手的演唱聲情並茂，極富感染力，因而贏得滿堂喝采。" },
+            { lesson: 2, idiom: "順藤摸瓜", definition: "比喻沿著線索追究，可以得到結果。", example: "警方依據線民提供的線索，順藤摸瓜，已鎖定特定對象追緝。" },
+            { lesson: 2, idiom: "不蔓不枝", definition: "比喻文章簡潔而流暢。", example: "這篇文章簡潔流暢，內容不蔓不枝，是難得的佳作。" },
+            { lesson: 2, idiom: "白浪掀天", definition: "波濤洶湧，聲勢浩大的樣子。", example: "颱風帶來強勁的風雨，海面白浪掀天，令人心生畏懼。" },
+            { lesson: 2, idiom: "洞悉真相", definition: "透澈了解事情的原委。", example: "偵探在抽絲剝繭後，終於洞悉真相，找出案件兇手。" },
+            { lesson: 2, idiom: "錦上添花", definition: "比喻美上加美，喜上加喜。", example: "這幅畫掛在氣派的客廳中，有錦上添花的效果。" },
+            { lesson: 2, idiom: "白駒過隙", definition: "比喻時間過得很快。", example: "人生短如白駒過隙，當及時把握，千萬不可浪費光陰。" },
+            { lesson: 2, idiom: "稀鬆平常", definition: "經常如此。", example: "對爺爺來說，早起慢跑是件稀鬆平常的事，不足為奇。" },
+            { lesson: 2, idiom: "朝三暮四", definition: "比喻人心意不定、反覆無常。", example: "小瑄做事朝三暮四，心意不定，難怪總是不見成效。" },
+            { lesson: 2, idiom: "並肩作戰", definition: "比喻行動一致，共同努力。", example: "受傷的東東希望自己早日康復，能再次和隊友並肩作戰，打贏比賽。" },
+            { lesson: 2, idiom: "一瀉千里", definition: "形容水奔流直下，通暢快速。或比喻文筆流暢，氣勢奔放。", example: "李白的詩氣勢一瀉千里，雄渾奔放。" },
+            { lesson: 2, idiom: "百無聊賴", definition: "非常無聊。指無事可做，或思想感情沒有寄託。", example: "外面狂風暴雨，無法外出，百無聊賴的哥哥只能窩在沙發上發呆。" },
+            // 第三課
+            { lesson: 3, idiom: "退避三舍", definition: "比喻主動退讓，不與人相爭。", example: "阿猛總是惡狠狠的對待他人，難怪大家見到他都要退避三舍。" },
+            { lesson: 3, idiom: "草木皆兵", definition: "形容疑神疑鬼、驚恐不安。", example: "自從這個國家爆發戰爭，人民個個草木皆兵，擔驚受怕。" },
+            { lesson: 3, idiom: "因緣際會", definition: "形容因為機緣而得到的遭遇或機會。", example: "哥哥從沒想過把興趣發展成職業，卻因緣際會成為一名職業棋手。" },
+            { lesson: 3, idiom: "蓬蓽生輝", definition: "比喻他人所贈之物或貴客之來訪令人倍感光彩。", example: "這場講座邀請了各個領域的大師出席，現場蓬蓽生輝，座無虛席。" },
+            { lesson: 3, idiom: "兼容並蓄", definition: "廣泛包容各種不同的事物或觀念。", example: "面對不同國家的多元文化，我們應該以兼容並蓄的態度，給予包容和尊重。" },
+            { lesson: 3, idiom: "移樽就教", definition: "比喻主動向人求教。", example: "為了讓自己的能力更進一步，謙虛好學的小智總是移樽就教的向人請益，力求精進。" },
+            { lesson: 3, idiom: "酒足飯飽", definition: "形容人飯後心滿意足的神態。", example: "這場喜宴的菜色精緻，用料實在，讓賓客酒足飯飽，心滿意足。" },
+            { lesson: 3, idiom: "率由舊章", definition: "指一切遵循舊規。", example: "新的總經理上任後，採取蕭規曹隨的態度，一切制度率由舊章。" },
+            { lesson: 3, idiom: "竹籬茅舍", definition: "比喻鄉居簡樸的生活環境。", example: "爺爺退休後搬到鄉下生活，依山面田，竹籬茅舍，日子過得十分悠閒。" },
+            { lesson: 3, idiom: "深居簡出", definition: "指人平日待在家裡，很少外出。", example: "一向深居簡出的阿靜，出人意料的參加這場活動，真令人驚訝。" },
+            { lesson: 3, idiom: "因陋就簡", definition: "遷就簡陋的條件來行事。", example: "這次的演出因為經費有限，道具、服裝只能因陋就簡，自己動手製作。" },
+            { lesson: 3, idiom: "萬籟俱寂", definition: "萬物無聲，一片寂靜。", example: "夜晚的山林萬籟俱寂，時間彷彿停止流逝，讓人靜下心來。" },
+            { lesson: 3, idiom: "新陳代謝", definition: "形容新舊事態的更新除舊。", example: "有氧運動能促進新陳代謝，幫助消耗脂肪和熱量。" },
+            // 第四課
+            { lesson: 4, idiom: "衣衫不整", definition: "衣著隨便、穿著不正式或不整齊。", example: "半夜突發地震，大家在衣衫不整的狀況下緊急逃生，十分狼狽。" },
+            { lesson: 4, idiom: "面黃肌瘦", definition: "形容人消瘦、營養不良的樣子。", example: "電影中的小演員餓得面黃肌瘦，穿著破爛的衣服，在寒風中瑟瑟發抖，令人心疼。" },
+            { lesson: 4, idiom: "揚湯止沸", definition: "比喻暫時紓解困境，無法根本解決問題。", example: "光吃止痛藥來緩解頭痛，只是揚湯止沸的做法，無法徹底根治病因。" },
+            { lesson: 4, idiom: "飛黃騰達", definition: "比喻仕途得意，很快到達高位。", example: "叔叔年紀輕輕就受到公司的賞識，從此在商場上飛黃騰達，做出一番成就。" },
+            { lesson: 4, idiom: "唯唯諾諾", definition: "比喻順從而無所違逆。用於貶義。", example: "我們要勇於表達自己的想法，不能總是唯唯諾諾，毫無主見。" },
+            { lesson: 4, idiom: "搖旗吶喊", definition: "比喻為他人助長聲勢。", example: "槍聲一響，跑道旁的同學們立刻大聲的為大隊接力的隊員們搖旗吶喊。" },
+            { lesson: 4, idiom: "大權在握", definition: "握有處理重大事務的權力。", example: "那名官員因得罪大權在握的權臣，遭到流放。" },
+            { lesson: 4, idiom: "抵死不從", definition: "拚死也不服從。表示態度堅決，沒有轉圜的餘地。", example: "面對敵軍的招降，守城士兵抵死不從，堅守崗位。" },
+            { lesson: 4, idiom: "本末倒置", definition: "比喻不知事情的輕重緩急。", example: "為了工作常常熬夜，反而犧牲了身體健康，真是本末倒置！" },
+            { lesson: 4, idiom: "神仙眷屬", definition: "比喻婚姻美滿、感情和睦的夫婦。", example: "爺爺奶奶攜手一生，相守到老，真摯的感情有如神仙眷屬。" },
+            { lesson: 4, idiom: "衣錦榮歸", definition: "功成名就後榮歸故鄉。", example: "學校的合唱團即將代表國家到海外比賽，期待能拿下名次，衣錦榮歸。" },
+            { lesson: 4, idiom: "惹是生非", definition: "招引是非麻煩。", example: "那名男子因酒醉大聲咆哮，到處惹是生非，讓鄰居十分頭疼。" },
+            // 第五課
+            { lesson: 5, idiom: "車載斗量", definition: "形容數量很多，不可勝數。", example: "王教授的藏書車載斗量，他的書房就像一座圖書館。" },
+            { lesson: 5, idiom: "多多益善", definition: "指愈多愈好。", example: "學校鼓勵學生參加作文比賽，多多益善。" },
+            { lesson: 5, idiom: "名副其實", definition: "名聲或名稱與實際相符合。", example: "孫爺爺熱心公益，樂善好施，是名副其實的大善人。" },
+            { lesson: 5, idiom: "監守自盜", definition: "竊取公務或業務上自己所負責保管的財物。", example: "運鈔員因工作便利監守自盜，被警方循線逮捕。" },
+            { lesson: 5, idiom: "聲名大噪", definition: "聲望名氣大為提高。", example: "那名歌手以滄桑渾厚的嗓音詮釋電視劇主題曲，卻在聲名大噪之際退出歌壇，十分可惜。" },
+            { lesson: 5, idiom: "避而不談", definition: "刻意迴避、隱藏而不說。", example: "哥哥因為和朋友吵架而鬱鬱寡歡，但對於爭執原因避而不談，沉默以對。" },
+            { lesson: 5, idiom: "疾風迅雷", definition: "比喻事情發生得突然、迅速。", example: "拳擊手出拳快如疾風迅雷，讓對手防不勝防。" },
+            { lesson: 5, idiom: "大義滅親", definition: "比喻為了維護公理正義，不徇私情。", example: "小昌大義滅親，舉報作奸犯科的親戚，令人由衷欽佩。" },
+            { lesson: 5, idiom: "彈盡援絕", definition: "比喻已到最後關頭，處境十分艱難。", example: "守城將士在敵軍重重包圍下無力還擊，最後彈盡援絕，英勇犧牲。" },
+            { lesson: 5, idiom: "怒火中燒", definition: "形容非常憤怒。", example: "發現自己被欺騙後，阿德怒火中燒，無法保持冷靜。" },
+            { lesson: 5, idiom: "玉液瓊漿", definition: "比喻香醇的美酒。", example: "爸爸因小狗走失了而憂心忡忡，即便玉液瓊漿也難以下嚥。" },
+            { lesson: 5, idiom: "椎心蝕骨", definition: "比喻內心痛苦、倍受煎熬。", example: "爺爺因病過世，對爸爸而言，是種椎心蝕骨之痛。" },
+            { lesson: 5, idiom: "觸目驚心", definition: "形容事情景況，令人震驚。", example: "這棟大樓曾遭烈火焚燒，災後現場觸目驚心，可以想見當時的可怕景況。" },
+            { lesson: 5, idiom: "一脈相承", definition: "由一個血統或一個派別承傳沿襲下來。", example: "這家糕餅鋪至今已有百年，手藝一脈相承，是記憶中絕不能少的懷念滋味！" },
+            { lesson: 5, idiom: "視同陌路", definition: "把對方看成路人一般，與自己毫不相關。", example: "自從上次爭吵過後，他們兩人彼此視同陌路，互不理睬。" },
+            { lesson: 5, idiom: "勾魂攝魄", definition: "具有吸引人的魅力，使人為之迷戀。", example: "電影中的女主角舞姿婀娜，讓君王瞧了勾魂攝魄，為之傾倒。" },
+            { lesson: 5, idiom: "水中撈月", definition: "比喻無法辦到的事情。", example: "平常不練習卻妄想比賽一舉得冠，就像水中撈月，只是一場幻影。" },
+            { lesson: 5, idiom: "命中注定", definition: "人一生的遭遇早有定數，難以更改。", example: "叔叔相信嬸嬸是他命中注定的新娘，在自己的生命中扮演著重要角色。" },
+            // 第六課
+            { lesson: 6, idiom: "荒謬絕倫", definition: "形容荒唐、錯誤到了極點。", example: "這部電影的情節發展荒謬絕倫，卻有著讓觀眾沉浸其中的神奇魔力。" },
+            { lesson: 6, idiom: "一望無垠", definition: "一眼望去看不到邊際。形容寬廣、遼闊。", example: "遠眺一望無垠的蔚藍色大海，令人心曠神怡。" },
+            { lesson: 6, idiom: "瓊樓玉宇", definition: "形容精美華麗的樓閣。", example: "這座富麗堂皇的宮殿矗立在山頂，好似瓊樓玉宇，令人嘆為觀止。" },
+            { lesson: 6, idiom: "永垂不朽", definition: "永遠流傳而不可磨滅。", example: "警方在與歹徒對峙的過程中，捨身救出人質，他的義行將常駐人心，永垂不朽。" },
+            { lesson: 6, idiom: "永誌不忘", definition: "終生謹記，不會忘懷。", example: "畢業在即，老師平日的諄諄教誨，我永誌不忘。" },
+            { lesson: 6, idiom: "不足為訓", definition: "不能當作法則或典範。", example: "小剛雖然如期完成作業，但投機取巧的行為不足為訓。" },
+            { lesson: 6, idiom: "駕輕就熟", definition: "比喻對事情很熟悉，做起來很輕鬆。", example: "雖然這是新的工作，但阿庭經驗豐富，很快便駕輕就熟，表現得遊刃有餘。" },
+            { lesson: 6, idiom: "盛氣凌人", definition: "用傲慢的氣勢壓迫別人。", example: "阿澤仗著自己資質優異，總是擺出一副盛氣凌人模樣，著實令人討厭。" },
+            { lesson: 6, idiom: "巧奪天工", definition: "形容技藝巧妙。", example: "畫家用細膩的筆觸勾勒出栩栩如生的畫面，巧奪天工，令人嘆為觀止。" },
+            { lesson: 6, idiom: "南征北討", definition: "形容經歷許多戰爭。", example: "這位將軍為國南征北討數十年，立下無數汗馬功勞。" }
+        ];
+
+        // --- 2. 遊戲狀態變數 ---
+        let selectedLessons = [];
+        let gameMode = ''; // 'definition' or 'sentence'
+        let availableIdioms = [];
+        let currentQuestion = {};
+        let questionQueue = [];
+        let score = 0;
+        let questionCount = 0;
+        const TOTAL_QUESTIONS = 10; // 每回合 10 題
+
+        // --- 3. DOM 元素 ---
+        const setupScreen = document.getElementById('setup-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const endScreen = document.getElementById('end-screen');
+        
+        const lessonButtons = document.querySelectorAll('.lesson-btn');
+        const modeButtons = document.querySelectorAll('.game-mode-btn');
+        const startGameBtn = document.getElementById('start-game-btn');
+        const setupError = document.getElementById('setup-error');
+        
+        const questionNumberEl = document.getElementById('question-number');
+        const totalQuestionsEl = document.getElementById('total-questions');
+        const scoreEl = document.getElementById('score');
+        const questionTextEl = document.getElementById('question-text');
+        const optionsGrid = document.getElementById('options-grid');
+        const feedbackMessageEl = document.getElementById('feedback-message');
+        const nextQuestionBtn = document.getElementById('next-question-btn');
+        const backToMenuBtn = document.getElementById('back-to-menu-btn');
+        
+        const finalScoreEl = document.getElementById('final-score');
+        const finalMessageEl = document.getElementById('final-message');
+        const restartGameBtn = document.getElementById('restart-game-btn');
+        const mainMenuBtn = document.getElementById('main-menu-btn');
+
+        // --- 4. 工具函式 ---
+        
+        // 洗牌函式 (Fisher-Yates)
+        function shuffle(array) {
+            for (let i = array.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [array[i], array[j]] = [array[j], array[i]];
+            }
+            return array;
+        }
+
+        // 檢查遊戲設定是否完成
+        function validateSetup() {
+            if (selectedLessons.length > 0 && gameMode) {
+                startGameBtn.disabled = false;
+                startGameBtn.classList.remove('bg-blue-600', 'hover:bg-blue-700');
+                startGameBtn.classList.add('bg-green-600', 'hover:bg-green-700');
+                startGameBtn.innerText = '開始挑戰！';
+                setupError.innerText = '';
+            } else {
+                startGameBtn.disabled = true;
+                startGameBtn.classList.add('bg-blue-600', 'hover:bg-blue-700');
+                startGameBtn.classList.remove('bg-green-600', 'hover:bg-green-700');
+                startGameBtn.innerText = '請完成設定';
+            }
+        }
+
+        // 顯示畫面
+        function showScreen(screen) {
+            setupScreen.classList.add('hidden');
+            gameScreen.classList.add('hidden');
+            endScreen.classList.add('hidden');
+            
+            if (screen === 'setup') {
+                setupScreen.classList.remove('hidden');
+                setupScreen.classList.add('fade-in');
+            } else if (screen === 'game') {
+                gameScreen.classList.remove('hidden');
+                gameScreen.classList.add('fade-in');
+            } else if (screen === 'end') {
+                endScreen.classList.remove('hidden');
+                endScreen.classList.add('fade-in');
+            }
+        }
+
+        // --- 5. 遊戲設定邏輯 ---
+
+        // 處理課次選擇
+        lessonButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                const lesson = button.dataset.lesson;
+                
+                if (lesson === 'all') {
+                    // 點選「全部課次」
+                    selectedLessons = [1, 2, 3, 4, 5, 6];
+                    lessonButtons.forEach(btn => {
+                        if (btn.dataset.lesson !== 'all') {
+                            btn.classList.add('bg-blue-500', 'text-white');
+                            btn.classList.remove('bg-gray-200', 'text-gray-700');
+                        } else {
+                            btn.classList.add('bg-blue-700', 'text-white');
+                            btn.classList.remove('bg-gray-200', 'text-gray-700');
+                        }
+                    });
+                } else {
+                    // 點選個別課次
+                    const lessonNum = parseInt(lesson);
+                    // 取消「全部課次」的選中
+                    const allBtn = document.querySelector('.lesson-btn[data-lesson="all"]');
+                    allBtn.classList.remove('bg-blue-700', 'text-white');
+                    allBtn.classList.add('bg-gray-200', 'text-gray-700');
+
+                    const index = selectedLessons.indexOf(lessonNum);
+                    if (index > -1) {
+                        // 取消選中
+                        selectedLessons.splice(index, 1);
+                        button.classList.remove('bg-blue-500', 'text-white');
+                        button.classList.add('bg-gray-200', 'text-gray-700');
+                    } else {
+                        // 選中
+                        selectedLessons.push(lessonNum);
+                        button.classList.add('bg-blue-500', 'text-white');
+                        button.classList.remove('bg-gray-200', 'text-gray-700');
+                    }
+                    
+                    // 檢查是否所有課次都被選中
+                    if (selectedLessons.length === 6) {
+                        allBtn.classList.add('bg-blue-700', 'text-white');
+                        allBtn.classList.remove('bg-gray-200', 'text-gray-700');
+                    }
+                }
+                validateSetup();
+            });
+        });
+
+        // 處理模式選擇
+        modeButtons.forEach(button => {
+            button.addEventListener('click', () => {
+                modeButtons.forEach(btn => {
+                    btn.classList.remove('border-blue-500', 'bg-blue-50');
+                    btn.classList.add('border-gray-300', 'bg-white');
+                });
+                
+                button.classList.add('border-blue-500', 'bg-blue-50');
+                button.classList.remove('border-gray-300', 'bg-white');
+                
+                gameMode = button.id === 'mode-definition' ? 'definition' : 'sentence';
+                validateSetup();
+            });
+        });
+
+        // --- 6. 遊戲核心邏輯 ---
+
+        // 開始遊戲
+        startGameBtn.addEventListener('click', () => {
+            if (startGameBtn.disabled) return;
+
+            // 1. 根據選擇的課次過濾成語
+            availableIdioms = allIdioms.filter(item => selectedLessons.includes(item.lesson));
+            
+            if (availableIdioms.length < 4) {
+                setupError.innerText = '選擇的課次成語太少，至少要有4個才能玩喔！';
+                return;
+            }
+
+            // 2. 初始化遊戲狀態
+            score = 0;
+            questionCount = 0;
+            scoreEl.innerText = score;
+            totalQuestionsEl.innerText = TOTAL_QUESTIONS;
+            
+            // 3. 建立問題佇列
+            questionQueue = shuffle([...availableIdioms]).slice(0, TOTAL_QUESTIONS);
+            if (questionQueue.length < TOTAL_QUESTIONS && availableIdioms.length >= 4) {
+                // 如果題庫不夠10題，就用現有的全部題目
+                totalQuestionsEl.innerText = questionQueue.length;
+            }
+            if (questionQueue.length === 0) {
+                 setupError.innerText = '發生錯誤，無法產生題目！';
+                 return;
+            }
+
+            // 4. 切換到遊戲畫面
+            showScreen('game');
+            loadNextQuestion();
+        });
+
+        // 載入下一題
+        function loadNextQuestion() {
+            if (questionCount >= questionQueue.length) {
+                endGame();
+                return;
+            }
+
+            // 1. 更新題號
+            questionCount++;
+            questionNumberEl.innerText = questionCount;
+            
+            // 2. 重置按鈕和回饋
+            feedbackMessageEl.innerHTML = '';
+            nextQuestionBtn.classList.add('hidden');
+            backToMenuBtn.classList.add('hidden');
+            optionsGrid.innerHTML = ''; // 清空選項
+
+            // 3. 取得目前題目
+            currentQuestion = questionQueue[questionCount - 1];
+
+            // 4. 產生題目文字
+            if (gameMode === 'definition') {
+                questionTextEl.innerText = currentQuestion.definition;
+            } else {
+                // 將例句中的成語替換成底線
+                const blankExample = currentQuestion.example.replace(currentQuestion.idiom, '＿＿＿＿');
+                questionTextEl.innerText = blankExample;
+            }
+
+            // 5. 產生選項
+            let options = [currentQuestion];
+            
+            // 6. 產生干擾選項
+            let distractors = availableIdioms.filter(item => item.idiom !== currentQuestion.idiom);
+            distractors = shuffle(distractors);
+            
+            for (let i = 0; i < 3; i++) {
+                if (distractors[i]) {
+                    options.push(distractors[i]);
+                }
+            }
+            
+            // 7. 洗牌並顯示選項
+            shuffle(options).forEach(option => {
+                const button = document.createElement('button');
+                button.innerText = option.idiom;
+                button.dataset.idiom = option.idiom;
+                button.classList.add(
+                    'option-btn', 'w-full', 'bg-white', 'border-2', 'border-gray-300', 'text-gray-800', 
+                    'font-semibold', 'py-4', 'px-5', 'rounded-lg', 'text-lg', 'text-center', 
+                    'transition', 'duration-200', 'hover:bg-gray-100', 'btn-press'
+                );
+                button.addEventListener('click', handleAnswer);
+                optionsGrid.appendChild(button);
+            });
+        }
+
+        // 處理答案
+        function handleAnswer(e) {
+            const selectedIdiom = e.target.dataset.idiom;
+            const isCorrect = selectedIdiom === currentQuestion.idiom;
+
+            // 停止所有選項按鈕的點擊
+            document.querySelectorAll('.option-btn').forEach(btn => {
+                btn.disabled = true;
+                btn.classList.remove('hover:bg-gray-100');
+                
+                // 標示正確答案和錯誤答案
+                if (btn.dataset.idiom === currentQuestion.idiom) {
+                    // 正確答案
+                    btn.classList.remove('border-gray-300', 'bg-white');
+                    btn.classList.add('border-green-500', 'bg-green-100', 'text-green-800');
+                } else if (btn.dataset.idiom === selectedIdiom) {
+                    // 選錯的答案
+                    btn.classList.remove('border-gray-300', 'bg-white');
+                    btn.classList.add('border-red-500', 'bg-red-100', 'text-red-800');
+                }
+            });
+
+            // 顯示回饋
+            if (isCorrect) {
+                score += 10;
+                scoreEl.innerText = score;
+                feedbackMessageEl.innerHTML = '<span class="text-green-500">答對了！</span>';
+            } else {
+                feedbackMessageEl.innerHTML = `<span class="text-red-500">答錯了！</span>`;
+            }
+
+            // 顯示下一題按鈕
+            nextQuestionBtn.classList.remove('hidden');
+            if (questionCount >= questionQueue.length) {
+                nextQuestionBtn.innerText = '查看結果';
+                backToMenuBtn.classList.remove('hidden'); // 提早顯示回主選單
+            } else {
+                nextQuestionBtn.innerText = '下一題';
+            }
+        }
+
+        // 遊戲結束
+        function endGame() {
+            finalScoreEl.innerText = score;
+            let message = '';
+            const finalPercentage = (score / (questionQueue.length * 10)) * 100;
+            
+            if (finalPercentage === 100) {
+                message = '太厲害了，全部答對！你是成語大師！';
+            } else if (finalPercentage >= 80) {
+                message = '表現優異！差一點就全對了！';
+            } else if (finalPercentage >= 60) {
+                message = '不錯喔！繼續加油！';
+            } else {
+                message = '別灰心，多練習幾次就會更熟悉囉！';
+            }
+            finalMessageEl.innerText = message;
+            
+            showScreen('end');
+        }
+
+        // --- 7. 重置遊戲 ---
+
+        function resetGame() {
+            // 重置設定畫面
+            selectedLessons = [];
+            gameMode = '';
+            
+            lessonButtons.forEach(btn => {
+                btn.classList.remove('bg-blue-500', 'text-white', 'bg-blue-700');
+                btn.classList.add('bg-gray-200', 'text-gray-700');
+            });
+            
+            modeButtons.forEach(btn => {
+                btn.classList.remove('border-blue-500', 'bg-blue-50');
+                btn.classList.add('border-gray-300', 'bg-white');
+            });
+            
+            validateSetup();
+            showScreen('setup');
+        }
+
+        // --- 8. 事件監聽器 ---
+        nextQuestionBtn.addEventListener('click', loadNextQuestion);
+        restartGameBtn.addEventListener('click', () => {
+            // 再玩一次 (保留上次設定)
+            startGameBtn.click();
+        });
+        mainMenuBtn.addEventListener('click', resetGame);
+        backToMenuBtn.addEventListener('click', resetGame);
+        
+    </script>
+</body>
+</html>
